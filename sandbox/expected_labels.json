@@ -1,0 +1,14 @@
+{
+  "case-01": {"failure_category": "test", "root_cause": "add() soustrait au lieu d'additionner, test_add échoue (assert -1 == 5)", "proposed_remediation": "remplacer a - b par a + b dans add()"},
+  "case-02": {"failure_category": "test", "root_cause": "ratio() divise par zéro dans test_ratio (ZeroDivisionError)", "proposed_remediation": "gérer le cas b == 0 dans ratio()"},
+  "case-03": {"failure_category": "dependency", "root_cause": "requests==99.0.0 n'existe pas sur PyPI", "proposed_remediation": "utiliser une version existante de requests"},
+  "case-04": {"failure_category": "dependency", "root_cause": "paquet-inexistant-agent-dev-ops introuvable sur PyPI", "proposed_remediation": "corriger le nom du paquet dans pip install"},
+  "case-05": {"failure_category": "dependency", "root_cause": "fastapi non installé, ModuleNotFoundError au lancement de app.py", "proposed_remediation": "ajouter fastapi dans requirements.txt et l'installer avant le lancement"},
+  "case-06": {"failure_category": "lint", "root_cause": "flake8 : imports inutilisés (F401) et espaces mal placés (E201, E202, E302)", "proposed_remediation": "supprimer les imports inutilisés et formater le code"},
+  "case-07": {"failure_category": "build", "root_cause": "SyntaxError dans broken.py : signature invalide def f(:", "proposed_remediation": "corriger la signature de la fonction"},
+  "case-08": {"failure_category": "config", "root_cause": "secret DEPLOY_KEY non défini dans le dépôt", "proposed_remediation": "ajouter le secret DEPLOY_KEY dans Settings > Secrets > Actions"},
+  "case-09": {"failure_category": "config", "root_cause": "scripts/deploy.py introuvable, mauvais chemin dans le workflow", "proposed_remediation": "corriger le chemin du script ou ajouter le fichier"},
+  "case-10": {"failure_category": "permission", "root_cause": "GITHUB_TOKEN sans droit issues:write (permissions: {})", "proposed_remediation": "ajouter permissions: issues: write au workflow"},
+  "case-11": {"failure_category": "infra", "root_cause": "DNS : registry.agent-dev-ops.invalid introuvable (curl exit 6)", "proposed_remediation": "vérifier l'URL du registry et sa disponibilité"},
+  "case-12": {"failure_category": "timeout", "root_cause": "sleep 600 coupé par timeout 30 (exit code 124)", "proposed_remediation": "augmenter le timeout ou accélérer l'étape"}
+}
