@@ -1,10 +1,7 @@
-"""Collect real GitHub Actions jobs as provenance-preserving JSONL records.
+"""Collecte les jobs GitHub Actions reels dans data/processed/cicd_v1.0.jsonl.
 
-Use a fine-grained token in GITHUB_TOKEN for private repositories.  The token
-needs Actions read access only; it is never written to the dataset.
+Le token (GITHUB_TOKEN, droit Actions: read) n'est jamais ecrit dans le dataset.
 """
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json
@@ -12,79 +9,120 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from redaction import redact
 
-EMAIL = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
-IPV4 = re.compile(r"\\b(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?:\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}\\b")
-TOKEN = re.compile(r"(?i)\\b(?:ghp|github_pat|glpat|xox[baprs])-?[A-Za-z0-9_=-]{16,}\\b")
-
-
-def redact(value: str) -> str:
-    return TOKEN.sub("<TOKEN>", IPV4.sub("<IPV4>", EMAIL.sub("<EMAIL>", value)))
+API = "https://api.github.com"
+# timestamp ajoute par GitHub au debut de chaque ligne de log
+TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z ")
 
 
-def request(url: str, token: str | None, accept: str = "application/vnd.github+json") -> bytes:
-    headers = {"Accept": accept, "User-Agent": "Agent_Dev_Ops-data-collector"}
+def request(url, token):
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Agent_Dev_Ops-collector"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     with urlopen(Request(url, headers=headers), timeout=30) as response:
         return response.read()
 
 
-def api_json(url: str, token: str | None) -> dict[str, Any]:
+def api_json(url, token):
     return json.loads(request(url, token).decode("utf-8"))
 
 
-def main() -> None:
+def extract_error_context(log, before=40, after=10, max_lines=300):
+    """Garde les lignes autour des ##[error], sinon la fin du log."""
+    lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
+    errors = [i for i, line in enumerate(lines) if "##[error]" in line]
+    if not errors:
+        # pas d'erreur explicite -> la fin du log est souvent la plus utile
+        return "\n".join(lines[-max_lines:]), len(lines) > max_lines
+
+    keep = set()
+    for i in errors:
+        keep.update(range(max(0, i - before), min(len(lines), i + after + 1)))
+    kept = [lines[i] for i in sorted(keep)][-max_lines:]
+    return "\n".join(kept), len(kept) < len(lines)
+
+
+def load_existing_ids(path):
+    if not path.exists():
+        return set()
+    with path.open(encoding="utf-8") as f:
+        return {json.loads(line)["incident_id"] for line in f if line.strip()}
+
+
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True, help="owner/repository")
     parser.add_argument("--out", default="data/processed/cicd_v1.0.jsonl")
-    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--limit", type=int, default=20, help="nombre de runs a lire")
+    parser.add_argument("--only-failures", action="store_true", help="ne garder que les jobs en echec")
+    parser.add_argument("--origin", choices=["organic", "staged"], default="organic",
+                        help="staged = echec provoque volontairement (depot sandbox)")
     args = parser.parse_args()
+
     token = os.getenv("GITHUB_TOKEN")
     if not token:
-        raise SystemExit(
-            "GITHUB_TOKEN est requis pour télécharger les logs GitHub Actions. "
-            "Utilisez un token fine-grained avec Actions: read."
-        )
-    base = f"https://api.github.com/repos/{args.repo}"
+        raise SystemExit("GITHUB_TOKEN est requis (token fine-grained avec Actions: read).")
+
+    base = f"{API}/repos/{args.repo}"
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
-    existing = set()
-    if output.exists():
-        for line in output.read_text(encoding="utf-8").splitlines():
-            existing.add(json.loads(line)["incident_id"])
+    existing = load_existing_ids(output)
 
-    runs = api_json(f"{base}/actions/runs?per_page={args.limit}", token)["workflow_runs"]
-    inserted = 0
+    runs_url = f"{base}/actions/runs?per_page={args.limit}"
+    if args.only_failures:
+        runs_url += "&status=failure"
+    runs = api_json(runs_url, token)["workflow_runs"]
+
+    inserted, skipped = 0, 0
     with output.open("a", encoding="utf-8", newline="\n") as sink:
         for run in runs:
             jobs = api_json(f"{base}/actions/runs/{run['id']}/jobs?per_page=100", token)["jobs"]
             for job in jobs:
+                if args.only_failures and job["conclusion"] != "failure":
+                    continue
+                # id stable -> on peut relancer le script sans doublons
                 incident_id = hashlib.sha256(
                     f"github-actions:{args.repo}:{run['id']}:{job['id']}".encode()
                 ).hexdigest()
                 if incident_id in existing:
                     continue
-                # GitHub returns a temporary redirect to the decoded text archive.
-                # Its Actions endpoint rejects an octet-stream Accept header.
-                raw_log = request(f"{base}/actions/jobs/{job['id']}/logs", token)
+                try:
+                    raw_log = request(f"{base}/actions/jobs/{job['id']}/logs", token)
+                except HTTPError as err:
+                    # logs expires (90 jours) ou supprimes
+                    print(f"log indisponible pour job {job['id']}: {err.code}")
+                    skipped += 1
+                    continue
+
+                # on masque AVANT de couper et d'ecrire
+                log_text = redact(raw_log.decode("utf-8", errors="replace"))
+                excerpt, truncated = extract_error_context(log_text)
+                failed_step = next(
+                    (s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure"), None
+                )
                 record = {
                     "incident_id": incident_id,
                     "provider": "github_actions",
+                    "origin": args.origin,
                     "repository": args.repo,
                     "workflow_run_id": run["id"],
                     "workflow_name": run["name"],
+                    "event": run.get("event"),
+                    "head_branch": run.get("head_branch"),
                     "head_sha": run["head_sha"],
                     "run_url": run["html_url"],
+                    "run_created_at": run.get("created_at"),
                     "job_id": job["id"],
                     "job_name": job["name"],
                     "status": job["status"],
                     "conclusion": job["conclusion"],
-                    "failed_step": next((step["name"] for step in job.get("steps", []) if step.get("conclusion") == "failure"), None),
-                    "log_message": redact(raw_log.decode("utf-8", errors="replace")),
+                    "failed_step": failed_step,
+                    "log_message": excerpt,
+                    "log_truncated": truncated,
                     "failure_category": None,
                     "root_cause": None,
                     "proposed_remediation": None,
@@ -92,8 +130,10 @@ def main() -> None:
                     "collected_at_utc": datetime.now(timezone.utc).isoformat(),
                 }
                 sink.write(json.dumps(record, ensure_ascii=False) + "\n")
+                existing.add(incident_id)
                 inserted += 1
-    print(json.dumps({"inserted": inserted, "output": str(output)}, ensure_ascii=False))
+
+    print(json.dumps({"inserted": inserted, "skipped": skipped, "output": str(output)}))
 
 
 if __name__ == "__main__":
