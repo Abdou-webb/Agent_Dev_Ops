@@ -1,0 +1,26 @@
+from collect_github_actions import extract_error_context
+
+
+def test_garde_le_contexte_autour_de_l_erreur():
+    lines = [f"2026-11-10T10:00:00.1234567Z ligne {i}" for i in range(100)]
+    lines[50] = "2026-11-10T10:00:00.1234567Z ##[error]Process completed with exit code 1."
+    excerpt, truncated = extract_error_context("\n".join(lines), before=5, after=2)
+
+    kept = excerpt.splitlines()
+    assert kept[0] == "ligne 45"
+    assert "##[error]Process completed with exit code 1." in kept
+    assert kept[-1] == "ligne 52"
+    assert truncated
+
+
+def test_sans_erreur_on_garde_la_fin():
+    log = "\n".join(f"ligne {i}" for i in range(500))
+    excerpt, truncated = extract_error_context(log, max_lines=10)
+    assert excerpt.splitlines() == [f"ligne {i}" for i in range(490, 500)]
+    assert truncated
+
+
+def test_petit_log_non_tronque():
+    excerpt, truncated = extract_error_context("a\nb\nc")
+    assert excerpt == "a\nb\nc"
+    assert not truncated
