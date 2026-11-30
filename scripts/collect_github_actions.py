@@ -49,6 +49,7 @@ def api_json(url, token):
 
 def extract_error_context(log, before=40, after=10, max_lines=300):
     """Garde les lignes autour des ##[error], sinon la fin du log."""
+    log = log.lstrip("\ufeff")  # BOM au debut des logs GitHub
     lines = [ANSI.sub("", TIMESTAMP.sub("", line)) for line in log.splitlines()]
     errors = [i for i, line in enumerate(lines) if "##[error]" in line]
     if not errors:

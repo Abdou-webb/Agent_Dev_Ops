@@ -29,3 +29,8 @@ def test_petit_log_non_tronque():
 def test_codes_ansi_supprimes():
     excerpt, _ = extract_error_context("\x1b[36;1mpip install -q pytest\x1b[0m")
     assert excerpt == "pip install -q pytest"
+
+
+def test_bom_et_timestamp_premiere_ligne():
+    excerpt, _ = extract_error_context("\ufeff2026-11-30T16:37:02.6515284Z Current runner version")
+    assert excerpt == "Current runner version"
