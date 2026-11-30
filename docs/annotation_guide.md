@@ -2,6 +2,15 @@
 
 Objectif : chaque job en échec reçoit **une** catégorie, **une** cause racine et, si possible, un correctif. Ces labels servent de vérité terrain pour évaluer le triage (étapes 6 à 9).
 
+## Deux sources de labels (`label_source`)
+
+| Source | Données | Comment |
+|---|---|---|
+| `sandbox_design` | échecs provoqués (`origin=staged`) | la catégorie est connue par construction : `python scripts/label_sandbox.py` applique `sandbox/expected_labels.json` |
+| `human` | vrais échecs (`origin=organic`) | annotation manuelle avec l'outil ci-dessous |
+
+Pourquoi : un premier essai d'annotation manuelle des cas sandbox a donné 19 erreurs de catégorie sur 23. Pour des échecs créés volontairement, la réponse est déjà connue, donc on l'applique directement. L'outil manuel sert pour les échecs réels, dont la cause n'est pas connue d'avance.
+
 ## Lancer l'outil
 
 ```powershell

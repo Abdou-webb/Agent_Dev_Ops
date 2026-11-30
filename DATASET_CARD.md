@@ -32,3 +32,16 @@ Loghub autorise la recherche et l'usage académique sous réserve de conserver s
 ## Suite obligatoire : corpus CI/CD propriétaire anonymisé
 
 Pour l'objectif final, ajouter des exécutions réelles de GitHub Actions, GitLab CI ou Jenkins avec : logs par étape, commit/diff minimal, environnement, issue/PR de résolution, résultat post-correctif et approbation humaine. Les secrets doivent être masqués avant toute persistance ou inférence.
+
+## cicd v1.0 (`data/processed/cicd_v1.0.jsonl`)
+
+| | Nombre |
+|---|---|
+| Jobs en échec (`origin=staged`, dépôt sandbox, 5 runs x 12 cas) | 60 |
+| Job réussi (premier test du collecteur) | 1 |
+
+Répartition des catégories : dependency 15, test 10, config 10, lint 5, build 5, permission 5, infra 5, timeout 5.
+
+- Logs réels GitHub Actions, masqués (emails, IPv4, tokens), coupés autour de `##[error]` (300 lignes max).
+- Labels `label_source=sandbox_design` : connus par construction (`sandbox/expected_labels.json`), pas annotés à la main.
+- **Limite importante** : 12 cas seulement, chacun répété 5 fois avec des logs presque identiques. Pour l'évaluation, découper par cas (`job_name`), pas au hasard, sinon le score sera surestimé. Il faut ajouter des échecs `organic` annotés à la main (`label_source=human`).

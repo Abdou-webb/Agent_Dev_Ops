@@ -26,9 +26,15 @@ $env:GITHUB_TOKEN = "<token fine-grained, Actions: read>"
 python scripts/collect_github_actions.py --repo <user>/Agent_Dev_Ops-sandbox --only-failures --origin staged --limit 10
 ```
 
-## Catégories attendues
+## Labels
 
-À utiliser **seulement pour vérifier** l'annotation après coup. On annote d'abord en lisant le log.
+```powershell
+python scripts/label_sandbox.py   # applique expected_labels.json aux incidents staged
+```
+
+Les labels de référence sont dans [expected_labels.json](expected_labels.json). Si tu ajoutes un cas dans `failures.yml`, ajoute aussi sa ligne dans ce fichier.
+
+## Catégories attendues
 
 | Cas | Catégorie attendue |
 |---|---|
