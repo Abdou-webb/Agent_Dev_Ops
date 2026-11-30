@@ -1,35 +1,23 @@
-"""Build the first real, provenance-preserving Agent_Dev_Ops dataset.
+"""Construit le dataset observability v0.1 a partir des CSV Loghub.
 
-Inputs are the public Loghub sample CSV files cloned under sources/loghub.
-No synthetic log event or diagnostic label is created by this script.
+Aucun log ni label n'est invente : on copie et on masque seulement.
 """
 from __future__ import annotations
 
 import csv
 import hashlib
 import json
-import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+from redaction import redact
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sources" / "loghub"
 OUT = ROOT / "data" / "processed"
 SETS = ("BGL", "HDFS", "Linux", "OpenStack", "Spark", "Zookeeper")
-
-EMAIL = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
-IPV4 = re.compile(r"\\b(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?:\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}\\b")
-TOKEN = re.compile(r"(?i)\\b(?:ghp|github_pat|glpat|xox[baprs])-?[A-Za-z0-9_=-]{16,}\\b")
-
-
-def redact(text: str) -> str:
-    """Redact common personal/network/credential patterns conservatively."""
-    text = EMAIL.sub("<EMAIL>", text)
-    text = IPV4.sub("<IPV4>", text)
-    return TOKEN.sub("<TOKEN>", text)
-
 
 def source_sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -83,7 +71,7 @@ def main() -> None:
                     counts[dataset] += 1
             manifest_rows.append({
                 "source_dataset": dataset,
-                "file": str(path.relative_to(ROOT)).replace("\\\\", "/"),
+                "file": path.relative_to(ROOT).as_posix(),  # chemin portable
                 "source_url": source_url,
                 "sha256": source_sha(path),
                 "records": row_count,

@@ -1,40 +1,94 @@
-"""Validate the versioned Agent_Dev_Ops dataset without third-party packages."""
-from __future__ import annotations
-
+"""Valide les datasets versionnes (observability v0.1 et cicd v1.0), sans dependance externe."""
 import json
 from collections import Counter
 from pathlib import Path
 
+from labels import FAILURE_CATEGORIES, LABEL_STATUSES
+from redaction import EMAIL, IPV4, TOKEN
 
 ROOT = Path(__file__).resolve().parents[1]
-DATASET = ROOT / "data" / "processed" / "observability_v0.1.jsonl"
-MANIFEST = ROOT / "data" / "processed" / "manifest.json"
-REQUIRED = {
+PROCESSED = ROOT / "data" / "processed"
+OBSERVABILITY = PROCESSED / "observability_v0.1.jsonl"
+MANIFEST = PROCESSED / "manifest.json"
+CICD = PROCESSED / "cicd_v1.0.jsonl"
+
+OBS_REQUIRED = {
     "record_id", "source", "source_dataset", "source_url", "source_line_id",
     "event_template", "log_message", "native_label", "failure_category",
     "root_cause", "remediation", "label_status",
 }
+CICD_REQUIRED = {
+    "incident_id", "provider", "repository", "workflow_run_id", "job_id", "job_name",
+    "conclusion", "failed_step", "log_message", "failure_category", "root_cause",
+    "proposed_remediation", "label_status",
+}
 
 
-def main() -> None:
+def read_jsonl(path):
+    with path.open(encoding="utf-8") as f:
+        for number, line in enumerate(f, start=1):
+            if line.strip():
+                yield number, json.loads(line)
+
+
+def check_redacted(number, text):
+    """Verifie qu'aucune donnee sensible n'est restee en clair."""
+    for name, pattern in (("email", EMAIL), ("ipv4", IPV4), ("token", TOKEN)):
+        if text and pattern.search(text):
+            raise ValueError(f"ligne {number}: {name} non masque")
+
+
+def validate_observability():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    counts: Counter[str] = Counter()
-    record_ids: set[str] = set()
-    with DATASET.open(encoding="utf-8") as handle:
-        for number, line in enumerate(handle, start=1):
-            record = json.loads(line)
-            missing = REQUIRED - record.keys()
-            if missing:
-                raise ValueError(f"ligne {number}: champs manquants {sorted(missing)}")
-            if record["record_id"] in record_ids:
-                raise ValueError(f"ligne {number}: record_id dupliqué")
-            record_ids.add(record["record_id"])
-            counts[record["source_dataset"]] += 1
-    if len(record_ids) != manifest["records"]:
-        raise ValueError("nombre de lignes différent du manifeste")
-    if sum(source["records"] for source in manifest["sources"]) != len(record_ids):
-        raise ValueError("comptage des sources différent du manifeste")
-    print(json.dumps({"records": len(record_ids), "by_source": counts}, ensure_ascii=False))
+    counts = Counter()
+    ids = set()
+    for number, record in read_jsonl(OBSERVABILITY):
+        missing = OBS_REQUIRED - record.keys()
+        if missing:
+            raise ValueError(f"ligne {number}: champs manquants {sorted(missing)}")
+        if record["record_id"] in ids:
+            raise ValueError(f"ligne {number}: record_id duplique")
+        check_redacted(number, record["log_message"])
+        ids.add(record["record_id"])
+        counts[record["source_dataset"]] += 1
+    if len(ids) != manifest["records"]:
+        raise ValueError("nombre de lignes different du manifeste")
+    if sum(s["records"] for s in manifest["sources"]) != len(ids):
+        raise ValueError("comptage des sources different du manifeste")
+    return {"records": len(ids), "by_source": dict(counts)}
+
+
+def validate_cicd():
+    if not CICD.exists():
+        return {"records": 0}
+    ids = set()
+    stats = Counter()
+    for number, record in read_jsonl(CICD):
+        missing = CICD_REQUIRED - record.keys()
+        if missing:
+            raise ValueError(f"cicd ligne {number}: champs manquants {sorted(missing)}")
+        if record["incident_id"] in ids:
+            raise ValueError(f"cicd ligne {number}: incident_id duplique")
+        ids.add(record["incident_id"])
+        check_redacted(number, record["log_message"])
+
+        status = record["label_status"]
+        if status not in LABEL_STATUSES:
+            raise ValueError(f"cicd ligne {number}: label_status inconnu '{status}'")
+        # un incident annote doit avoir une categorie connue + une cause
+        if status == "labeled":
+            if record["failure_category"] not in FAILURE_CATEGORIES:
+                raise ValueError(f"cicd ligne {number}: failure_category invalide")
+            if not record["root_cause"]:
+                raise ValueError(f"cicd ligne {number}: root_cause vide")
+        stats[record["conclusion"] or "none"] += 1
+        stats[status] += 1
+    return {"records": len(ids), **stats}
+
+
+def main():
+    result = {"observability": validate_observability(), "cicd": validate_cicd()}
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,63 @@
+# Echecs CI volontaires pour alimenter le dataset cicd_v1.0 (origin=staged).
+# Les jobs ont des noms neutres (case-XX) pour ne pas donner la reponse au modele.
+name: Failure sandbox
+
+on:
+  workflow_dispatch:
+
+permissions: {}  # aucun droit -> utile pour le cas "permission"
+
+jobs:
+  run-case:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # on veut que tous les cas tournent
+      matrix:
+        include:
+          - case: case-01
+            cmd: |
+              pip install -q pytest
+              printf 'def add(a, b):\n    return a - b\n\ndef test_add():\n    assert add(2, 3) == 5\n' > test_calc.py
+              pytest -q test_calc.py
+          - case: case-02
+            cmd: |
+              pip install -q pytest
+              printf 'def ratio(a, b):\n    return a / b\n\ndef test_ratio():\n    assert ratio(1, 0) == 0\n' > test_ratio.py
+              pytest -q test_ratio.py
+          - case: case-03
+            cmd: pip install requests==99.0.0
+          - case: case-04
+            cmd: pip install paquet-inexistant-agent-dev-ops
+          - case: case-05
+            cmd: |
+              printf 'import fastapi\nprint("ok")\n' > app.py
+              python app.py
+          - case: case-06
+            cmd: |
+              pip install -q flake8
+              printf 'import os\nimport sys\n\ndef f( x ):\n    return x\n' > style.py
+              flake8 style.py
+          - case: case-07
+            cmd: |
+              printf 'def f(:\n    pass\n' > broken.py
+              python -m py_compile broken.py
+          - case: case-08
+            cmd: |
+              test -n "$DEPLOY_KEY" || { echo "::error::DEPLOY_KEY is not set"; exit 1; }
+          - case: case-09
+            cmd: python scripts/deploy.py --env staging
+          - case: case-10
+            cmd: gh issue create --repo "$GITHUB_REPOSITORY" --title "ci report" --body "test"
+          - case: case-11
+            cmd: curl --fail --max-time 10 https://registry.agent-dev-ops.invalid/health
+          - case: case-12
+            cmd: |
+              echo "waiting for integration environment..."
+              timeout 30 sleep 600
+    env:
+      DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}  # volontairement absent
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Run case
+        run: ${{ matrix.cmd }}

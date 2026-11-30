@@ -1,0 +1,2 @@
+# scripts = stdlib uniquement, pytest pour les tests
+pytest==8.3.3

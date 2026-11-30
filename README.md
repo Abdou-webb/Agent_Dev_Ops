@@ -28,6 +28,28 @@ python scripts/collect_github_actions.py --repo Abdou-webb/Agent_Dev_Ops
 
 Les données sont ajoutées dans `data/processed/cicd_v1.0.jsonl`. Pour un dépôt privé, le token doit avoir uniquement les permissions de lecture Actions et Contents nécessaires ; ne le placez jamais dans le fichier ou les logs.
 
+Options utiles :
+- `--only-failures` : garde seulement les jobs en échec ;
+- `--origin staged` : échec provoqué volontairement (voir [sandbox/](sandbox/README.md)), `organic` par défaut.
+
+Les logs sont masqués (emails, IPv4, tokens) puis coupés autour des lignes `##[error]` (300 lignes max).
+
+## Annotation
+
+```powershell
+python scripts/annotate.py --annotator AB
+```
+
+Règles et catégories : [docs/annotation_guide.md](docs/annotation_guide.md).
+
+## Tests
+
+```powershell
+pip install -r requirements.txt
+python -m pytest -q
+python scripts/validate_dataset.py   # valide les 2 datasets + verifie le masquage
+```
+
 ## Feuille de route
 
 1. **Dataset v0.1 — terminé** : logs publics réels et traitement reproductible.
