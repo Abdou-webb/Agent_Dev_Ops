@@ -7,9 +7,10 @@ import hashlib
 import json
 import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from redaction import redact
@@ -17,14 +18,29 @@ from redaction import redact
 API = "https://api.github.com"
 # timestamp ajoute par GitHub au debut de chaque ligne de log
 TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z ")
+# codes couleur ANSI (ex: ESC[36;1m) inutiles pour le diagnostic
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
-def request(url, token):
+def request(url, token, retries=3):
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "Agent_Dev_Ops-collector"}
+    req = Request(url, headers=headers)
     if token:
-        headers["Authorization"] = f"Bearer {token}"
-    with urlopen(Request(url, headers=headers), timeout=30) as response:
-        return response.read()
+        # "unredirected" : le token n'est pas renvoye apres la redirection
+        # vers le stockage Azure des logs (sinon 401 + fuite du token)
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
+    for attempt in range(1, retries + 1):
+        try:
+            with urlopen(req, timeout=30) as response:
+                return response.read()
+        except HTTPError:
+            raise  # 401/404... : reessayer ne sert a rien
+        except (URLError, ConnectionError, TimeoutError) as err:
+            # coupure reseau passagere -> on attend un peu et on reessaie
+            if attempt == retries:
+                raise
+            print(f"erreur reseau ({err}), essai {attempt}/{retries}")
+            time.sleep(2 * attempt)
 
 
 def api_json(url, token):
@@ -33,7 +49,8 @@ def api_json(url, token):
 
 def extract_error_context(log, before=40, after=10, max_lines=300):
     """Garde les lignes autour des ##[error], sinon la fin du log."""
-    lines = [TIMESTAMP.sub("", line) for line in log.splitlines()]
+    log = log.lstrip("\ufeff")  # BOM au debut des logs GitHub
+    lines = [ANSI.sub("", TIMESTAMP.sub("", line)) for line in log.splitlines()]
     errors = [i for i, line in enumerate(lines) if "##[error]" in line]
     if not errors:
         # pas d'erreur explicite -> la fin du log est souvent la plus utile
@@ -95,6 +112,11 @@ def main():
                 except HTTPError as err:
                     # logs expires (90 jours) ou supprimes
                     print(f"log indisponible pour job {job['id']}: {err.code}")
+                    skipped += 1
+                    continue
+                except URLError as err:
+                    # reseau toujours KO apres les essais -> on passe, relancer le script plus tard
+                    print(f"reseau KO pour job {job['id']}: {err.reason}")
                     skipped += 1
                     continue
 

@@ -79,8 +79,12 @@ def validate_cicd():
         if status == "labeled":
             if record["failure_category"] not in FAILURE_CATEGORIES:
                 raise ValueError(f"cicd ligne {number}: failure_category invalide")
-            if not record["root_cause"]:
-                raise ValueError(f"cicd ligne {number}: root_cause vide")
+            cause = (record["root_cause"] or "").strip()
+            if len(cause) < 10 or cause.isdigit():
+                raise ValueError(f"cicd ligne {number}: root_cause doit etre une phrase")
+            if record.get("label_source", "human") not in ("human", "sandbox_design"):
+                raise ValueError(f"cicd ligne {number}: label_source inconnu")
+            stats["source_" + record.get("label_source", "human")] += 1
         stats[record["conclusion"] or "none"] += 1
         stats[status] += 1
     return {"records": len(ids), **stats}
