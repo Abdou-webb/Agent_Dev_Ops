@@ -24,3 +24,8 @@ def test_petit_log_non_tronque():
     excerpt, truncated = extract_error_context("a\nb\nc")
     assert excerpt == "a\nb\nc"
     assert not truncated
+
+
+def test_codes_ansi_supprimes():
+    excerpt, _ = extract_error_context("\x1b[36;1mpip install -q pytest\x1b[0m")
+    assert excerpt == "pip install -q pytest"
