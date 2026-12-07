@@ -158,7 +158,7 @@
       "count": 60,
       "correct": 20,
       "accuracy": 0.3333333333333333,
-      "coverage": 1.0,
+      "coverage": 0.3333333333333333,
       "by_category": {
         "test": {
           "support": 10,
@@ -172,7 +172,7 @@
         },
         "dependency": {
           "support": 15,
-          "precision": 0.2857142857142857,
+          "precision": 1.0,
           "recall": 0.6666666666666666
         },
         "lint": {
@@ -182,12 +182,12 @@
         },
         "config": {
           "support": 10,
-          "precision": 0.0,
+          "precision": 0,
           "recall": 0.0
         },
         "permission": {
           "support": 5,
-          "precision": 0.0,
+          "precision": 0,
           "recall": 0.0
         },
         "infra": {
@@ -197,12 +197,12 @@
         },
         "timeout": {
           "support": 5,
-          "precision": 0.0,
+          "precision": 0,
           "recall": 0.0
         },
         "other": {
           "support": 0,
-          "precision": 0,
+          "precision": 0.0,
           "recall": 0
         }
       },
@@ -221,46 +221,46 @@
         "build": {
           "test": 0,
           "build": 0,
-          "dependency": 5,
+          "dependency": 0,
           "lint": 0,
           "config": 0,
           "permission": 0,
           "infra": 0,
           "timeout": 0,
-          "other": 0
+          "other": 5
         },
         "dependency": {
           "test": 0,
           "build": 0,
           "dependency": 10,
           "lint": 0,
-          "config": 5,
+          "config": 0,
           "permission": 0,
           "infra": 0,
           "timeout": 0,
-          "other": 0
+          "other": 5
         },
         "lint": {
           "test": 0,
           "build": 0,
-          "dependency": 5,
+          "dependency": 0,
           "lint": 0,
           "config": 0,
           "permission": 0,
           "infra": 0,
           "timeout": 0,
-          "other": 0
+          "other": 5
         },
         "config": {
           "test": 0,
           "build": 0,
-          "dependency": 10,
+          "dependency": 0,
           "lint": 0,
           "config": 0,
           "permission": 0,
           "infra": 0,
           "timeout": 0,
-          "other": 0
+          "other": 10
         },
         "permission": {
           "test": 0,
@@ -270,19 +270,19 @@
           "config": 0,
           "permission": 0,
           "infra": 0,
-          "timeout": 5,
-          "other": 0
+          "timeout": 0,
+          "other": 5
         },
         "infra": {
           "test": 0,
           "build": 0,
-          "dependency": 5,
+          "dependency": 0,
           "lint": 0,
           "config": 0,
           "permission": 0,
           "infra": 0,
           "timeout": 0,
-          "other": 0
+          "other": 5
         },
         "timeout": {
           "test": 0,
@@ -290,10 +290,10 @@
           "dependency": 0,
           "lint": 0,
           "config": 0,
-          "permission": 5,
+          "permission": 0,
           "infra": 0,
           "timeout": 0,
-          "other": 0
+          "other": 5
         },
         "other": {
           "test": 0,

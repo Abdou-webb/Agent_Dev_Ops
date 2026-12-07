@@ -24,6 +24,11 @@ def test_excludes_same_case_and_empty_corpus():
     assert vote([]) == "other"
 
 
+def test_weak_match_is_not_reported():
+    records = [record("a", "Could not resolve host", "infra", "a")]
+    assert find_similar("AssertionError: wrong result", records) == []
+
+
 def test_normalization_of_changing_details():
     assert normalize("Error at /home/runner/work/app/file.py 1234 abcd1234abcd") == normalize(
         "Error at /home/runner/work/other/file.py 5678 deadbeefdead")

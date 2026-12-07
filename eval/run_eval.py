@@ -53,7 +53,7 @@ def main():
                for group, data in groups.items() if any(r.get("label_status") == "labeled" for r in data)}
     Path("eval/results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     lines = ["# Évaluation", "", "Les cas staged sont évalués en laissant de côté toutes les répétitions du même job_name.",
-             "Les règles ont été développées avec connaissance des 12 scénarios ; leur score est descriptif.",
+             "Les règles et le seuil de similarité ont été choisis avec connaissance des 12 scénarios ; leurs scores sont descriptifs.",
              "Les incidents organic, s'ils existent, sont rapportés séparément.", ""]
     for group, methods in results.items():
         lines += [f"## {group}", "", "| Méthode | Corrects | Exactitude | Couverture |",

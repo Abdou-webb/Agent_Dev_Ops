@@ -50,7 +50,8 @@ Répartition des catégories : dependency 15, test 10, config 10, lint 5, build 
 
 `python -m eval.run_eval --methods rules similar` exclut les cinq copies du
 cas évalué de l'index de similarité. Sur les 60 incidents staged, les règles
-atteignent 60/60 et la similarité 20/60. Les règles ont été écrites avec
+atteignent 60/60 et la similarité 20/60 avec une couverture de 33,3 % après
+un seuil d'abstention de 0,15. Les règles et ce seuil ont été choisis avec
 connaissance du guide et des scénarios ; aucun de ces scores ne démontre une
 performance sur de nouveaux dépôts. Aucun incident organic labellisé n'est
 présent. Les détails sont dans `eval/results.md` et `eval/results.json`.

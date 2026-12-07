@@ -59,6 +59,8 @@ La recherche d'incidents similaires (`agent/similar.py`) compare les logs
 nettoyés avec TF-IDF et cosinus. `find_similar(log, records, k=3,
 exclude_job=...)` renvoie les causes et correctifs des voisins labellisés.
 `exclude_job` empêche qu'un cas retrouve ses copies provenant des autres runs.
+Les voisins dont le score cosinus est inférieur à 0,15 sont omis ; un corpus
+sans correspondance suffisamment proche donne une liste vide.
 Les 60 échecs actuels proviennent de 12 cas répétés cinq fois ; un score de
 similarité honnête doit donc exclure toutes les copies du cas évalué.
 
@@ -111,7 +113,8 @@ python -m eval.run_eval --methods rules similar
 Les résultats sont dans [eval/results.md](eval/results.md) et
 [eval/results.json](eval/results.json). Les règles classent 60/60 incidents
 connus ; la similarité atteint 20/60 (33,3 %) en laissant chaque scénario
-entier de côté. Le corpus contient 12 scénarios artificiels répétés cinq fois.
+entier de côté et s'abstient si aucun voisin n'atteint le seuil. Le corpus
+contient 12 scénarios artificiels répétés cinq fois.
 Il faut ajouter des échecs naturels annotés avant de généraliser ces scores.
 
 Les actions sont limitées au dépôt sandbox. Un commentaire de PR ou une relance

@@ -19,7 +19,7 @@ def normalize(log_text, failed_step=None):
     return f"{failed_step or ''}\n{text}".strip()
 
 
-def find_similar(log_text, records, k=3, exclude_job=None, failed_step=None):
+def find_similar(log_text, records, k=3, exclude_job=None, failed_step=None, min_score=0.15):
     """Renvoie les k incidents labellisés les plus proches, sans doublon du cas exclu."""
     if k <= 0:
         return []
@@ -33,7 +33,8 @@ def find_similar(log_text, records, k=3, exclude_job=None, failed_step=None):
         return []
     vectors = TfidfVectorizer(ngram_range=(1, 2), min_df=1, sublinear_tf=True).fit_transform(texts + [query])
     scores = cosine_similarity(vectors[-1], vectors[:-1]).ravel()
-    ranked = sorted(range(len(corpus)), key=lambda i: (-scores[i], i))[:k]
+    ranked = [i for i in sorted(range(len(corpus)), key=lambda i: (-scores[i], i))
+              if scores[i] >= min_score][:k]
     return [{"incident_id": corpus[i].get("incident_id"), "score": float(scores[i]),
              "failure_category": corpus[i]["failure_category"],
              "root_cause": corpus[i].get("root_cause"),
