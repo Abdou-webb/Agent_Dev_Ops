@@ -42,6 +42,26 @@ python scripts/annotate.py --annotator AB
 
 Règles et catégories : [docs/annotation_guide.md](docs/annotation_guide.md).
 
+## Triage et incidents similaires
+
+Le triage lit le log du job, ignore l'en-tête du runner et l'écho de la commande,
+puis renvoie une catégorie, l'étape fautive fournie par GitHub Actions et les
+lignes qui justifient la catégorie. Il n'utilise pas le nom du job comme indice.
+
+```powershell
+python -m scripts.run_triage
+```
+
+Ce premier score porte sur les incidents déjà connus. Il ne remplace pas une
+évaluation sur des incidents indépendants.
+
+La recherche d'incidents similaires (`agent/similar.py`) compare les logs
+nettoyés avec TF-IDF et cosinus. `find_similar(log, records, k=3,
+exclude_job=...)` renvoie les causes et correctifs des voisins labellisés.
+`exclude_job` empêche qu'un cas retrouve ses copies provenant des autres runs.
+Les 60 échecs actuels proviennent de 12 cas répétés cinq fois ; un score de
+similarité honnête doit donc exclure toutes les copies du cas évalué.
+
 ## Tests
 
 ```powershell
@@ -54,7 +74,7 @@ python scripts/validate_dataset.py   # valide les 2 datasets + verifie le masqua
 
 1. **Dataset v0.1 — terminé** : logs publics réels et traitement reproductible.
 2. **Dataset CI/CD v1.0** : collecteur GitHub Actions/Jenkins, masquage des secrets, annotation humaine des causes et correctifs.
-3. **Triage** : règles + recherche sémantique pour identifier le job et l'étape fautive.
+3. **Triage — terminé** : règles et recherche TF-IDF d'incidents similaires ; l'évaluation indépendante reste à faire.
 4. **Évaluation** : jeux de test séparés par dépôt et période ; métriques de diagnostic, utilité et sécurité.
 5. **Actions contrôlées** : lecture seule, relance idempotente hors production, puis PR brouillon ; rollback uniquement avec validation explicite.
 
