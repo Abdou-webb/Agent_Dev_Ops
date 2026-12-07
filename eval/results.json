@@ -1,0 +1,312 @@
+{
+  "staged": {
+    "rules": {
+      "count": 60,
+      "correct": 60,
+      "accuracy": 1.0,
+      "coverage": 1.0,
+      "by_category": {
+        "test": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "build": {
+          "support": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "dependency": {
+          "support": 15,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "lint": {
+          "support": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "config": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "permission": {
+          "support": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "infra": {
+          "support": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "timeout": {
+          "support": 5,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "other": {
+          "support": 0,
+          "precision": 0,
+          "recall": 0
+        }
+      },
+      "confusion_matrix": {
+        "test": {
+          "test": 10,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "build": {
+          "test": 0,
+          "build": 5,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "dependency": {
+          "test": 0,
+          "build": 0,
+          "dependency": 15,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "lint": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 5,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "config": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 10,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "permission": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 5,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "infra": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 5,
+          "timeout": 0,
+          "other": 0
+        },
+        "timeout": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 5,
+          "other": 0
+        },
+        "other": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        }
+      }
+    },
+    "similar": {
+      "count": 60,
+      "correct": 20,
+      "accuracy": 0.3333333333333333,
+      "coverage": 1.0,
+      "by_category": {
+        "test": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "build": {
+          "support": 5,
+          "precision": 0,
+          "recall": 0.0
+        },
+        "dependency": {
+          "support": 15,
+          "precision": 0.2857142857142857,
+          "recall": 0.6666666666666666
+        },
+        "lint": {
+          "support": 5,
+          "precision": 0,
+          "recall": 0.0
+        },
+        "config": {
+          "support": 10,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "permission": {
+          "support": 5,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "infra": {
+          "support": 5,
+          "precision": 0,
+          "recall": 0.0
+        },
+        "timeout": {
+          "support": 5,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "other": {
+          "support": 0,
+          "precision": 0,
+          "recall": 0
+        }
+      },
+      "confusion_matrix": {
+        "test": {
+          "test": 10,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "build": {
+          "test": 0,
+          "build": 0,
+          "dependency": 5,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "dependency": {
+          "test": 0,
+          "build": 0,
+          "dependency": 10,
+          "lint": 0,
+          "config": 5,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "lint": {
+          "test": 0,
+          "build": 0,
+          "dependency": 5,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "config": {
+          "test": 0,
+          "build": 0,
+          "dependency": 10,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "permission": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 5,
+          "other": 0
+        },
+        "infra": {
+          "test": 0,
+          "build": 0,
+          "dependency": 5,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "timeout": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 5,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        },
+        "other": {
+          "test": 0,
+          "build": 0,
+          "dependency": 0,
+          "lint": 0,
+          "config": 0,
+          "permission": 0,
+          "infra": 0,
+          "timeout": 0,
+          "other": 0
+        }
+      }
+    }
+  }
+}

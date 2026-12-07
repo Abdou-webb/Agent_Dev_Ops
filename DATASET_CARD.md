@@ -45,3 +45,12 @@ Répartition des catégories : dependency 15, test 10, config 10, lint 5, build 
 - Logs réels GitHub Actions, masqués (emails, IPv4, tokens), coupés autour de `##[error]` (300 lignes max).
 - Labels `label_source=sandbox_design` : connus par construction (`sandbox/expected_labels.json`), pas annotés à la main.
 - **Limite importante** : 12 cas seulement, chacun répété 5 fois avec des logs presque identiques. Pour l'évaluation, découper par cas (`job_name`), pas au hasard, sinon le score sera surestimé. Il faut ajouter des échecs `organic` annotés à la main (`label_source=human`).
+
+## Évaluation actuelle
+
+`python -m eval.run_eval --methods rules similar` exclut les cinq copies du
+cas évalué de l'index de similarité. Sur les 60 incidents staged, les règles
+atteignent 60/60 et la similarité 20/60. Les règles ont été écrites avec
+connaissance du guide et des scénarios ; aucun de ces scores ne démontre une
+performance sur de nouveaux dépôts. Aucun incident organic labellisé n'est
+présent. Les détails sont dans `eval/results.md` et `eval/results.json`.
