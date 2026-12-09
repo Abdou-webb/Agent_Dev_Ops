@@ -7,12 +7,31 @@ from agent.triage import triage
 from scripts.labels import FAILURE_CATEGORIES
 from scripts.redaction import redact
 
+# une preuve plus courte doit reprendre une ligne entière du log
+MIN_EVIDENCE_LENGTH = 10
 
-def diagnose(record, records, llm_client=None):
-    """Produit un rapport ; un client facultatif reçoit uniquement du contexte masqué."""
+
+def is_evidence(item, lines):
+    """Vrai si l'extrait cite réellement une ligne du log, pas un fragment trivial."""
+    if not isinstance(item, str):
+        return False
+    item = item.strip()
+    if not item:
+        return False
+    return any(item == line or (len(item) >= MIN_EVIDENCE_LENGTH and item in line) for line in lines)
+
+
+def diagnose(record, records, llm_client=None, exclude_same_job=True):
+    """Produit un rapport ; un client facultatif reçoit uniquement du contexte masqué.
+
+    exclude_same_job : écarte des voisins les autres runs du même job (évaluation
+    honnête d'un incident du dataset). L'incident lui-même est toujours écarté.
+    """
     log = redact(record.get("log_message", ""))
     rules = triage(log, record.get("failed_step"))
-    neighbors = find_similar(log, records, exclude_job=record.get("job_name"),
+    neighbors = find_similar(log, records,
+                             exclude_job=record.get("job_name") if exclude_same_job else None,
+                             exclude_incident=record.get("incident_id"),
                              failed_step=record.get("failed_step"))
     result = {"incident_id": record.get("incident_id"), "failure_category": rules["category"],
               "rules_category": rules["category"],
@@ -33,8 +52,10 @@ def diagnose(record, records, llm_client=None):
         if not isinstance(confidence, (int, float)) or isinstance(confidence, bool) or not 0 <= confidence <= 1:
             raise ValueError("confiance invalide")
         evidence = answer.get("evidence")
-        if not isinstance(evidence, list) or not all(isinstance(x, str) and x in context["log"] for x in evidence):
+        lines = [line.strip() for line in context["log"].splitlines() if line.strip()]
+        if not isinstance(evidence, list) or not evidence or not all(is_evidence(x, lines) for x in evidence):
             raise ValueError("preuves absentes du log")
+        answer["evidence"] = [x.strip() for x in evidence]
         for key in ("root_cause", "proposed_remediation"):
             if answer.get(key) is not None and not isinstance(answer[key], str):
                 raise ValueError("texte invalide")
@@ -43,4 +64,5 @@ def diagnose(record, records, llm_client=None):
         result["method"] = "llm"
     except Exception as error:
         result["fallback_reason"] = type(error).__name__
+        result["fallback_detail"] = redact(str(error))[:300]
     return result

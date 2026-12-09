@@ -1,6 +1,6 @@
 import pytest
 
-from annotate import apply_label, first_error_line, needs_label
+from scripts.annotate import apply_label, first_error_line, needs_label
 
 RECORD = {"incident_id": "x", "conclusion": "failure", "label_status": "unlabeled",
           "failure_category": None, "root_cause": None, "proposed_remediation": None}

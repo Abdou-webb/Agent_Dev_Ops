@@ -1,4 +1,4 @@
-from redaction import redact
+from scripts.redaction import redact
 
 
 def test_email_masque():
@@ -28,3 +28,7 @@ def test_texte_normal_inchange():
 def test_valeurs_vides():
     assert redact("") == ""
     assert redact(None) is None
+
+
+def test_cle_groq_masquee():
+    assert redact("GROQ_API_KEY=gsk_" + "Ab3" * 18) == "GROQ_API_KEY=<TOKEN>"

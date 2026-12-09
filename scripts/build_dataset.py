@@ -7,14 +7,17 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from redaction import redact
-
-
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):  # lance comme `python scripts/...` : rendre le projet importable
+    sys.path.insert(0, str(ROOT))
+
+from scripts.redaction import redact  # noqa: E402
+
 SOURCE = ROOT / "sources" / "loghub"
 OUT = ROOT / "data" / "processed"
 SETS = ("BGL", "HDFS", "Linux", "OpenStack", "Spark", "Zookeeper")

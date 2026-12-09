@@ -6,7 +6,8 @@ import pytest
 from agent.logclean import clean_log
 from agent.triage import triage
 
-RECORDS = [json.loads(line) for line in Path("data/processed/cicd_v1.0.jsonl").open(encoding="utf-8")]
+DATA = Path(__file__).resolve().parents[1] / "data" / "processed" / "cicd_v1.0.jsonl"
+RECORDS = [json.loads(line) for line in DATA.open(encoding="utf-8") if line.strip()]
 CASES = {r["job_name"]: r for r in RECORDS if r.get("conclusion") == "failure"}
 
 

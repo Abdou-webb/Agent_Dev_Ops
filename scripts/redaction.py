@@ -3,8 +3,8 @@ import re
 
 EMAIL = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 IPV4 = re.compile(r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b")
-# tokens GitHub (ghp_, github_pat_), GitLab (glpat-) et Slack (xox?-)
-TOKEN = re.compile(r"(?i)\b(?:ghp|gho|ghs|github_pat|glpat|xox[baprs])[_-]?[A-Za-z0-9_=-]{16,}")
+# tokens GitHub (ghp_, github_pat_), GitLab (glpat-), Slack (xox?-) et cles API Groq (gsk_)
+TOKEN = re.compile(r"(?i)\b(?:ghp|gho|ghs|github_pat|glpat|gsk|xox[baprs])[_-]?[A-Za-z0-9_=-]{16,}")
 
 
 def redact(text):

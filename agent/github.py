@@ -3,6 +3,7 @@ import json
 import re
 from urllib.request import Request, urlopen
 
+from scripts.collect_github_actions import extract_error_context, incident_id
 from scripts.redaction import redact
 
 API = "https://api.github.com"
@@ -26,6 +27,7 @@ def request(repo, path, token, method="GET", payload=None, raw=False):
 
 
 def failed_jobs(repo, run_id, token):
+    """Jobs en échec d'un run, préparés comme le collecteur prépare le dataset."""
     data = request(repo, f"actions/runs/{int(run_id)}/jobs?per_page=100", token)
     run = request(repo, f"actions/runs/{int(run_id)}", token)
     records = []
@@ -33,9 +35,13 @@ def failed_jobs(repo, run_id, token):
         if job.get("conclusion") != "failure":
             continue
         log = request(repo, f"actions/jobs/{job['id']}/logs", token, raw=True)
-        records.append({"incident_id": f"github:{repo}:{run_id}:{job['id']}",
-                        "job_name": job["name"], "failed_step": next(
+        # même ordre que le collecteur : masquer, puis couper autour des ##[error]
+        excerpt, truncated = extract_error_context(redact(log.decode("utf-8", errors="replace")))
+        records.append({"incident_id": incident_id(repo, run_id, job["id"]),
+                        "repository": repo, "job_id": job["id"],
+                        "job_name": job["name"], "conclusion": job.get("conclusion"),
+                        "failed_step": next(
                             (s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure"), None),
-                        "log_message": redact(log.decode("utf-8", errors="replace")),
+                        "log_message": excerpt, "log_truncated": truncated,
                         "head_branch": run.get("head_branch"), "workflow_run_id": int(run_id)})
     return records

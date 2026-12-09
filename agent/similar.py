@@ -19,12 +19,18 @@ def normalize(log_text, failed_step=None):
     return f"{failed_step or ''}\n{text}".strip()
 
 
-def find_similar(log_text, records, k=3, exclude_job=None, failed_step=None, min_score=0.15):
-    """Renvoie les k incidents labellisés les plus proches, sans doublon du cas exclu."""
+def find_similar(log_text, records, k=3, exclude_job=None, failed_step=None, min_score=0.15,
+                 exclude_incident=None):
+    """Renvoie les k incidents labellisés les plus proches, sans doublon du cas exclu.
+
+    exclude_job écarte toutes les répétitions d'un job ; exclude_incident écarte
+    seulement l'incident analysé.
+    """
     if k <= 0:
         return []
-    corpus = [r for r in records if r.get("label_status") == "labeled"
-              and r.get("failure_category") and r.get("job_name") != exclude_job]
+    corpus = [r for r in records if r.get("label_status") == "labeled" and r.get("failure_category")
+              and (exclude_job is None or r.get("job_name") != exclude_job)
+              and (exclude_incident is None or r.get("incident_id") != exclude_incident)]
     if not corpus:
         return []
     texts = [normalize(r.get("log_message", ""), r.get("failed_step")) for r in corpus]

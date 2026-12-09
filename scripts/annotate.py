@@ -6,12 +6,17 @@ import argparse
 import json
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from labels import FAILURE_CATEGORIES
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):  # lance comme `python scripts/...` : rendre le projet importable
+    sys.path.insert(0, str(ROOT))
 
-DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "processed" / "cicd_v1.0.jsonl"
+from scripts.labels import FAILURE_CATEGORIES  # noqa: E402
+
+DEFAULT_PATH = ROOT / "data" / "processed" / "cicd_v1.0.jsonl"
 CATEGORIES = list(FAILURE_CATEGORIES)
 
 

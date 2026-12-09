@@ -1,13 +1,12 @@
 """Actions contrôlées avec journalisation, même en cas de refus."""
 import json
 from datetime import datetime, timezone
-from pathlib import Path
-
+from agent import ROOT
 from agent.github import request
 from agent.policy import decide
 from scripts.redaction import redact
 
-AUDIT = Path("logs/audit.jsonl")
+AUDIT = ROOT / "logs" / "audit.jsonl"
 
 
 def act(action, diagnosis, repo, branch, token=None, approver=None, approved=False,

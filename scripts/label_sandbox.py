@@ -6,11 +6,15 @@ Usage : python scripts/label_sandbox.py
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
-from annotate import DEFAULT_PATH, apply_label, save
-
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):  # lance comme `python scripts/...` : rendre le projet importable
+    sys.path.insert(0, str(ROOT))
+
+from scripts.annotate import DEFAULT_PATH, apply_label, save  # noqa: E402
+
 EXPECTED = ROOT / "sandbox" / "expected_labels.json"
 
 

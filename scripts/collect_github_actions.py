@@ -7,13 +7,18 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from redaction import redact
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):  # lance comme `python scripts/...` : rendre le projet importable
+    sys.path.insert(0, str(ROOT))
+
+from scripts.redaction import redact  # noqa: E402
 
 API = "https://api.github.com"
 # timestamp ajoute par GitHub au debut de chaque ligne de log
@@ -63,6 +68,11 @@ def extract_error_context(log, before=40, after=10, max_lines=300):
     return "\n".join(kept), len(kept) < len(lines)
 
 
+def incident_id(repo, run_id, job_id):
+    """Identifiant stable d'un job (partage avec agent/github.py)."""
+    return hashlib.sha256(f"github-actions:{repo}:{run_id}:{job_id}".encode()).hexdigest()
+
+
 def load_existing_ids(path):
     if not path.exists():
         return set()
@@ -73,7 +83,7 @@ def load_existing_ids(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True, help="owner/repository")
-    parser.add_argument("--out", default="data/processed/cicd_v1.0.jsonl")
+    parser.add_argument("--out", default=str(ROOT / "data" / "processed" / "cicd_v1.0.jsonl"))
     parser.add_argument("--limit", type=int, default=20, help="nombre de runs a lire")
     parser.add_argument("--only-failures", action="store_true", help="ne garder que les jobs en echec")
     parser.add_argument("--origin", choices=["organic", "staged"], default="organic",
@@ -102,10 +112,8 @@ def main():
                 if args.only_failures and job["conclusion"] != "failure":
                     continue
                 # id stable -> on peut relancer le script sans doublons
-                incident_id = hashlib.sha256(
-                    f"github-actions:{args.repo}:{run['id']}:{job['id']}".encode()
-                ).hexdigest()
-                if incident_id in existing:
+                job_incident = incident_id(args.repo, run["id"], job["id"])
+                if job_incident in existing:
                     continue
                 try:
                     raw_log = request(f"{base}/actions/jobs/{job['id']}/logs", token)
@@ -127,7 +135,7 @@ def main():
                     (s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure"), None
                 )
                 record = {
-                    "incident_id": incident_id,
+                    "incident_id": job_incident,
                     "provider": "github_actions",
                     "origin": args.origin,
                     "repository": args.repo,
@@ -152,7 +160,7 @@ def main():
                     "collected_at_utc": datetime.now(timezone.utc).isoformat(),
                 }
                 sink.write(json.dumps(record, ensure_ascii=False) + "\n")
-                existing.add(incident_id)
+                existing.add(job_incident)
                 inserted += 1
 
     print(json.dumps({"inserted": inserted, "skipped": skipped, "output": str(output)}))

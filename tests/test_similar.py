@@ -32,3 +32,15 @@ def test_weak_match_is_not_reported():
 def test_normalization_of_changing_details():
     assert normalize("Error at /home/runner/work/app/file.py 1234 abcd1234abcd") == normalize(
         "Error at /home/runner/work/other/file.py 5678 deadbeefdead")
+
+
+def test_exclude_incident_keeps_other_runs_of_the_job():
+    records = [record("a", "AssertionError", "test", "case-01"), record("b", "AssertionError", "test", "case-01")]
+    found = find_similar("AssertionError", records, exclude_incident="a")
+    assert [f["incident_id"] for f in found] == ["b"]
+
+
+def test_records_without_job_name_are_kept_when_nothing_is_excluded():
+    item = record("a", "AssertionError", "test", None)
+    del item["job_name"]
+    assert [f["incident_id"] for f in find_similar("AssertionError", [item])] == ["a"]

@@ -1,4 +1,4 @@
-from label_sandbox import label_staged
+from scripts.label_sandbox import label_staged
 
 EXPECTED = {"case-01": {"failure_category": "test", "root_cause": "add() soustrait au lieu d'additionner",
                         "proposed_remediation": "remplacer a - b par a + b"}}

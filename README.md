@@ -58,7 +58,8 @@ Ce premier score porte sur les incidents déjà connus. Il ne remplace pas une
 La recherche d'incidents similaires (`agent/similar.py`) compare les logs
 nettoyés avec TF-IDF et cosinus. `find_similar(log, records, k=3,
 exclude_job=...)` renvoie les causes et correctifs des voisins labellisés.
-`exclude_job` empêche qu'un cas retrouve ses copies provenant des autres runs.
+`exclude_job` empêche qu'un cas retrouve ses copies provenant des autres runs ;
+`exclude_incident` écarte seulement l'incident analysé.
 Les voisins dont le score cosinus est inférieur à 0,15 sont omis ; un corpus
 sans correspondance suffisamment proche donne une liste vide.
 Les 60 échecs actuels proviennent de 12 cas répétés cinq fois ; un score de
@@ -71,6 +72,11 @@ pip install -r requirements.txt
 python -m pytest -q
 python scripts/validate_dataset.py   # valide les 2 datasets + verifie le masquage
 ```
+
+Les scripts (`python scripts/...`, `python eval/run_eval.py`) et `pytest`
+fonctionnent depuis n'importe quel dossier : les chemins par défaut partent de
+la racine du dépôt. `python -m agent` exige que la racine soit le dossier
+courant ou figure dans `PYTHONPATH`.
 
 ## Diagnostic complet
 
@@ -97,12 +103,55 @@ lecture à Actions, puis lancer :
 python -m agent diagnose --repo Abdou-webb/Agent_Dev_Ops-sandbox --run-id 46463935022
 ```
 
-Le LLM est facultatif : définir `ANTHROPIC_API_KEY` et `ANTHROPIC_MODEL`, puis
-ajouter `--llm`. Les réponses sont mises en cache dans `data/cache/`, ignoré
-par Git. La réponse JSON est validée ; en cas d'erreur, le rapport revient
-au triage. Les tests n'appellent pas l'API. Vérifier le masquage des logs avant
-tout usage avec des secrets réels : les motifs actuels ne couvrent pas tous
-les formats possibles.
+Le log d'un run est préparé comme dans le collecteur : masqué, puis coupé
+autour des lignes `##[error]` (300 lignes max). L'identifiant d'incident est le
+même que dans le dataset. Pour un incident du dataset (`--incident-id`), les
+autres runs du même job sont écartés des voisins. Pour un nouveau run
+(`--run-id`), l'historique du même job est conservé et seul l'incident
+lui-même est écarté. Sans token, ou si GitHub refuse la requête, la commande
+s'arrête avec un message d'erreur, sans trace Python.
+
+Le rapport est écrit en UTF-8, y compris quand la sortie est redirigée vers un
+fichier. Sous Windows PowerShell 5.1, exécuter d'abord
+`[Console]::OutputEncoding = [Text.Encoding]::UTF8` pour que la redirection
+`>` conserve les accents.
+
+### Diagnostic LLM : Qwen via Groq
+
+Le LLM est facultatif. Le projet utilise le modèle Qwen `qwen/qwen3.8-27b`
+via l'API Groq. Créer une clé sur [console.groq.com/keys](https://console.groq.com/keys),
+puis ajouter `--llm` :
+
+```powershell
+python -m agent diagnose --incident-id 61ae56c83043cbcea14c5086d1b32ae5aad79b9f82dc0fcd0d97b90f2264602a --llm
+# Clé API Groq (saisie masquée) : ****
+```
+
+Si `GROQ_API_KEY` n'est pas définie, la clé est demandée au lancement, avec une
+saisie masquée. Elle est demandée une seule fois par commande, reste en mémoire
+et n'est jamais écrite sur disque, ni dans le cache, ni dans l'audit. Les clés
+`gsk_…` sont masquées comme les autres jetons. Pour ne pas la retaper pendant
+une session PowerShell :
+
+```powershell
+$env:GROQ_API_KEY = Read-Host "Clé Groq" -MaskInput   # PowerShell 7 ; sinon la saisie au lancement suffit
+```
+
+Sans terminal interactif (CI, redirection de l'entrée) et sans `GROQ_API_KEY`,
+la commande s'arrête avec un message d'erreur. `GROQ_MODEL` permet de changer
+de modèle Groq. Les options propres à Qwen 3.8 (`reasoning_effort: none`,
+`reasoning_format: hidden`) ne sont envoyées qu'à ce modèle. La requête utilise
+le mode JSON de Groq. Le rapport indique le modèle consulté (`llm_model`).
+
+Les réponses sont mises en cache dans `data/cache/`, ignoré par Git, selon le
+modèle, le prompt et le contexte. La réponse JSON est validée : catégorie
+connue, confiance entre 0 et 1, et au moins une preuve citée du log, soit une
+ligne entière, soit un extrait d'au moins 10 caractères. En cas d'erreur
+(réponse invalide, clé refusée, réseau), le rapport revient au triage et
+indique `fallback_reason` et `fallback_detail`. Les tests n'appellent pas
+l'API. Seul un contexte masqué est envoyé à Groq. Vérifier le masquage des logs
+avant tout usage avec des secrets réels : les motifs actuels ne couvrent pas
+tous les formats possibles.
 
 ## Évaluation et actions
 

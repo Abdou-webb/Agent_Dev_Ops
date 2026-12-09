@@ -1,4 +1,4 @@
-from collect_github_actions import extract_error_context
+from scripts.collect_github_actions import extract_error_context
 
 
 def test_garde_le_contexte_autour_de_l_erreur():

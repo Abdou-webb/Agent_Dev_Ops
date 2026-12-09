@@ -1,12 +1,16 @@
 """Valide les datasets versionnes (observability v0.1 et cicd v1.0), sans dependance externe."""
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
-from labels import FAILURE_CATEGORIES, LABEL_STATUSES
-from redaction import EMAIL, IPV4, TOKEN
-
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):  # lance comme `python scripts/...` : rendre le projet importable
+    sys.path.insert(0, str(ROOT))
+
+from scripts.labels import FAILURE_CATEGORIES, LABEL_STATUSES  # noqa: E402
+from scripts.redaction import EMAIL, IPV4, TOKEN  # noqa: E402
+
 PROCESSED = ROOT / "data" / "processed"
 OBSERVABILITY = PROCESSED / "observability_v0.1.jsonl"
 MANIFEST = PROCESSED / "manifest.json"
