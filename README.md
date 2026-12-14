@@ -29,6 +29,26 @@ Le serveur écoute uniquement sur la machine locale. Aucun jeton n'est requis.
 
 Après remplacement du jeu de données, redémarrer le serveur.
 
+### Développement du frontend
+
+Les composants React et TypeScript se trouvent dans `frontend/src`.
+La console utilise Lucide pour les icônes, SVG pour la répartition et une grille
+interactive pour accéder aux jobs de chaque exécution. Le serveur Python sert
+directement les fichiers compilés du dossier `web/`. Node.js est nécessaire
+uniquement pour modifier et reconstruire ces fichiers.
+
+Avec Node.js 24 et npm, depuis la racine du dépôt :
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Pour travailler avec rechargement automatique, garder `python -m agent.web`
+actif dans un terminal et lancer `npm --prefix frontend run dev` dans un autre.
+Ouvrir http://127.0.0.1:5173. Vite transmet les requêtes API au port 8765.
+Après modification des sources, reconstruire puis versionner aussi `web/`.
+
 Projet Agent IA de diagnostic des échecs CI/CD et de déploiement, conçu pour des actions graduées, auditables et validées par un humain.
 
 ## État initial
