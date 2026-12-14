@@ -1,5 +1,34 @@
 # Agent_Dev_Ops
 
+## Interface web locale
+
+Sous Windows, avec Python 3.12, double-cliquer sur **Demarrer.cmd**. Le lanceur
+prépare l'environnement si nécessaire et ouvre la console dans Chrome.
+Pour démarrer manuellement depuis la racine dans un environnement Python actif :
+
+```sh
+python -m pip install -r requirements.txt
+python -m agent.web
+```
+
+Ouvrir [la console locale](http://127.0.0.1:8765). Arrêter avec Ctrl+C dans le terminal.
+Le serveur écoute uniquement sur la machine locale. Aucun jeton n'est requis.
+
+1. **Vue d'ensemble** présente les jobs du fichier `data/processed/cicd_v1.0.jsonl`.
+   Cliquer sur une catégorie du graphique pour filtrer les incidents.
+2. Ouvrir un incident pour examiner les preuves et les voisins TF-IDF.
+   La cause et la correction de référence proviennent des annotations du scénario.
+3. **Analyser un log** accepte du texte ou un fichier UTF-8 de 100 000 caractères maximum.
+   Le serveur traite le texte en mémoire sans appel externe. L'export JSON contient
+   les lignes nettoyées. Éviter les secrets, le masquage est partiel.
+4. **Évaluation** lit le dernier rapport `eval/results.json`. Relancer la commande
+   d'évaluation ci-dessous et actualiser la page pour afficher un nouveau rapport.
+5. Dans un incident, simuler un commentaire ou une relance et consulter le
+   **Journal d'audit**. Le serveur impose la simulation. Les opérations GitHub
+   réelles et l'option LLM restent accessibles uniquement par la CLI.
+
+Après remplacement du jeu de données, redémarrer le serveur.
+
 Projet Agent IA de diagnostic des échecs CI/CD et de déploiement, conçu pour des actions graduées, auditables et validées par un humain.
 
 ## État initial
