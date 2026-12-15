@@ -1,0 +1,12 @@
+**
+!requirements*.txt
+!agent/
+!agent/*.py
+!scripts/
+!scripts/*.py
+!web/
+!web/*
+!alembic.ini
+!migrations/
+!migrations/**
+**/__pycache__/

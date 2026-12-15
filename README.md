@@ -2,19 +2,19 @@
 
 ## Interface web locale
 
-Sous Windows, avec Python 3.12, double-cliquer sur **Demarrer.cmd**. Le lanceur
-prépare l'environnement si nécessaire et ouvre la console dans Chrome.
-Pour démarrer manuellement depuis la racine dans un environnement Python actif :
+Sous Windows, démarrer Docker Desktop (conteneurs Linux), puis double-cliquer
+sur **Demarrer.cmd** avec Python 3.12 et Chrome installés. Le premier lancement
+télécharge les images et prépare PostgreSQL. Depuis la racine du dépôt :
 
 ```sh
-python -m pip install -r requirements.txt
-python -m agent.web
+python scripts/init_env.py
+docker compose up -d --build --wait
 ```
 
-Ouvrir [la console locale](http://127.0.0.1:8765). Arrêter avec Ctrl+C dans le terminal.
+Ouvrir [la console locale](http://127.0.0.1:8765). Arrêter avec `docker compose down`.
 Le serveur écoute uniquement sur la machine locale. Aucun jeton n'est requis.
 
-1. **Vue d'ensemble** présente les jobs du fichier `data/processed/cicd_v1.0.jsonl`.
+1. **Vue d'ensemble** présente les jobs importés dans PostgreSQL.
    Cliquer sur une catégorie du graphique pour filtrer les incidents.
 2. Ouvrir un incident pour examiner les preuves et les voisins TF-IDF.
    La cause et la correction de référence proviennent des annotations du scénario.
@@ -27,7 +27,39 @@ Le serveur écoute uniquement sur la machine locale. Aucun jeton n'est requis.
    **Journal d'audit**. Le serveur impose la simulation. Les opérations GitHub
    réelles et l'option LLM restent accessibles uniquement par la CLI.
 
-Après remplacement du jeu de données, redémarrer le serveur.
+6. **Diagnostics** liste les 200 dernières analyses, y compris les ouvertures
+   d'incidents. Pour les logs libres, seuls la date, la catégorie, la méthode et
+   le nombre de voisins sont conservés. Le texte original reste en mémoire.
+
+### Stockage et exploitation
+
+FastAPI sert les fichiers React et l'API sur le port local 8765. PostgreSQL 17
+reste sur le réseau Docker interne. Les routes sont décrites dans
+[OpenAPI](http://127.0.0.1:8765/openapi.json).
+SQLAlchemy Core interroge les tables créées par Alembic au démarrage.
+Le volume `pgdata` conserve les données entre deux lancements. Conserver
+le fichier local `.env` associé au volume. Il contient le mot de passe généré
+une seule fois. Ne pas utiliser `docker compose down -v` pour un arrêt ordinaire.
+
+Les tables users et projects identifient les propriétaires GitHub et les
+approbateurs déclarés. Elles ne fournissent pas d'authentification utilisateur.
+Chaque projet regroupe des exécutions (pipeline_runs), puis des jobs et des
+incidents. Les tables diagnoses, actions et audit_logs enregistrent les analyses
+et les décisions. Le corpus Loghub est stocké séparément dans system_logs.
+
+Après une mise à jour des fichiers JSONL, lancer `docker compose restart api`.
+Les imports utilisent une empreinte par fichier et mettent à jour les clés
+existantes sans effacer les anciennes données. La CLI continue de fonctionner
+sur fichiers. Le journal CLI est importé à l'ouverture de l'audit et les nouvelles
+simulations web sont enregistrées directement dans PostgreSQL.
+
+Pour consulter les services et les tables :
+
+```sh
+docker compose ps
+docker compose logs --tail 30 api
+docker compose exec db psql -U agent -d agent -c "\dt"
+```
 
 ### Développement du frontend
 
@@ -44,8 +76,8 @@ npm --prefix frontend ci
 npm --prefix frontend run build
 ```
 
-Pour travailler avec rechargement automatique, garder `python -m agent.web`
-actif dans un terminal et lancer `npm --prefix frontend run dev` dans un autre.
+Pour travailler avec rechargement automatique, garder les services Docker
+actifs et lancer `npm --prefix frontend run dev` dans un terminal.
 Ouvrir http://127.0.0.1:5173. Vite transmet les requêtes API au port 8765.
 Après modification des sources, reconstruire puis versionner aussi `web/`.
 

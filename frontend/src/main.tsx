@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   ChartNoAxesColumn,
   History,
+  ClipboardList,
   Terminal,
   ArrowUpRight,
   Download,
@@ -43,12 +44,17 @@ const pages = {
   analyze: [
     Terminal,
     "Analyser un log",
-    "Traitement local en mémoire, sans envoi à un service externe.",
+    "Le texte reste en mémoire. Seul le résumé du diagnostic est conservé localement.",
   ],
   evaluation: [
     ChartNoAxesColumn,
     "Évaluation",
     "Résultats enregistrés sur les scénarios provoqués en sandbox.",
+  ],
+  history: [
+    ClipboardList,
+    "Diagnostics",
+    "Les 200 dernières analyses locales. Les logs importés ne sont pas enregistrés.",
   ],
   audit: [
     History,
@@ -56,6 +62,68 @@ const pages = {
     "Les 200 dernières décisions enregistrées sur cette machine.",
   ],
 } as const;
+
+type Summary = {
+  id: number;
+  created_at: string;
+  job_name: string | null;
+  category: string;
+  matches: number;
+  method: string;
+};
+
+function DiagnosticHistory() {
+  const [items, setItems] = useState<Summary[]>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<Summary[]>("history")
+      .then(setItems)
+      .catch((e) => setError(String(e)));
+  }, []);
+  if (error) return <p role="alert">{error}</p>;
+  if (!items) return <p>Chargement…</p>;
+  if (!items.length)
+    return (
+      <section className="panel pad">
+        <h2>Aucun diagnostic enregistré</h2>
+        <p>
+          Ouvre un incident ou analyse un log pour créer la première entrée.
+        </p>
+      </section>
+    );
+  return (
+    <section className="panel pad scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Source</th>
+            <th>Catégorie</th>
+            <th>Méthode</th>
+            <th>Cas similaires</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td>{date(item.created_at)}</td>
+              <td>{item.job_name || "Log importé"}</td>
+              <td>
+                <Badge id={item.category} />
+              </td>
+              <td>
+                {item.method === "rules+similar"
+                  ? "Règles + TF-IDF"
+                  : item.method}
+              </td>
+              <td>{item.matches}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 
 function Evaluation({ db }: { db: Database }) {
   const { rules, similar } = db.metrics;
@@ -323,6 +391,7 @@ function App() {
           {route === "analyze" && <Analyze submit={(log) => select({ log })} />}
           {route === "evaluation" && <Evaluation db={db} />}
           {route === "audit" && <Audit />}
+          {route === "history" && <DiagnosticHistory />}
         </main>
       </div>
       {target && (

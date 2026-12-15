@@ -1,0 +1,42 @@
+name: agent-dev-ops
+services:
+  db:
+    image: postgres:17.11
+    environment:
+      POSTGRES_DB: agent
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${AGENT_DB_PASSWORD:?Initialiser .env avec python scripts/init_env.py}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  api:
+    build: .
+    environment:
+      PGPASSWORD: ${AGENT_DB_PASSWORD}
+      PGHOST: db
+      PGDATABASE: agent
+      PGUSER: agent
+      AGENT_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - ./eval:/app/eval:ro
+      - ./logs:/app/logs:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+volumes:
+  pgdata:

@@ -1,146 +1,173 @@
-"""Console locale de diagnostic. L'interface ne déclenche aucune écriture GitHub."""
-import json
+"""FastAPI console. All web actions are simulations."""
 import os
-import re
-import threading
-import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from urllib.parse import urlsplit
+from contextlib import asynccontextmanager
+from typing import Literal
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, text
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agent import ROOT
 from agent.actions import AUDIT, act
+from agent.database import engine, import_audit, import_metrics, initialize, record_action, sync, tables
 from agent.diagnose import diagnose
 from agent.logclean import clean_log
 from scripts.redaction import redact
 
-WEB = ROOT / "web"
-DATA = ROOT / "data" / "processed" / "cicd_v1.0.jsonl"
-RECORDS = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines() if line.strip()]
-FAILURES = {r["incident_id"]: r for r in RECORDS if r["conclusion"] == "failure"}
-LOCK = threading.Lock()
-FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-         "/style.css": ("style.css", "text/css"), "/logo.svg": ("logo.svg", "image/svg+xml")}
+
+@asynccontextmanager
+async def lifespan(app):
+    initialize()
+    yield
+    engine.dispose()
 
 
+app = FastAPI(title="Agent DevOps", lifespan=lifespan, docs_url=None, redoc_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    if request.method == "POST":
+        origin = request.headers.get("origin")
+        size = request.headers.get("content-length", "")
+        if origin and origin != "http://" + request.headers["host"]:
+            return JSONResponse({"error": "Origine refusée."}, 403)
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            return JSONResponse({"error": "Format JSON requis."}, 415)
+        if not size.isdigit() or len(size) > 6 or int(size) > 512000:
+            return JSONResponse({"error": "Limite de 500 Ko par requête."}, 413)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"error": "Vérifie les données saisies."}, 422)
+
+
+@app.exception_handler(HTTPException)
+async def failed(request, exc):
+    return JSONResponse({"error": exc.detail}, exc.status_code)
+
+
+class LogInput(BaseModel):
+    log: str = Field(min_length=1, max_length=100000)
+
+
+class Simulation(BaseModel):
+    id: str
+    approver: str = Field(min_length=1, max_length=80)
+    action: Literal["comment", "rerun"]
+    pr: int | None = Field(default=None, strict=True, ge=0, le=999999999)
+
+
+@app.get("/api/health")
+def health():
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "PostgreSQL"}
+
+
+@app.get("/api/overview")
 def overview():
-    keys = ("incident_id", "job_name", "workflow_run_id", "failure_category",
-            "run_created_at", "failed_step", "head_branch", "origin", "repository")
-    return {"jobs": len(RECORDS), "incidents": [
-        {key: r.get(key) for key in keys} for r in FAILURES.values()],
-        "metrics": json.loads((ROOT / "eval/results.json").read_text(encoding="utf-8"))["staged"]}
+    jobs, incidents = tables["jobs"], tables["incidents"]
+    runs, projects = tables["pipeline_runs"], tables["projects"]
+    metrics = tables["evaluations"]
+    query = select(incidents.c.id.label("incident_id"), jobs.c.name.label("job_name"),
+                   runs.c.id.label("workflow_run_id"), incidents.c.category.label("failure_category"),
+                   runs.c.created_at.label("run_created_at"), incidents.c.failed_step,
+                   runs.c.branch.label("head_branch"), jobs.c.payload["origin"].astext.label("origin"),
+                   projects.c.repository).select_from(
+                       incidents.join(jobs).join(runs).join(projects)
+                   ).where(jobs.c.conclusion == "failure").order_by(runs.c.created_at.desc(), jobs.c.name)
+    with engine.begin() as conn:
+        sync(conn, ROOT / "eval" / "results.json", import_metrics)
+        return {"jobs": conn.scalar(select(func.count()).select_from(jobs)),
+                "incidents": [dict(r) for r in conn.execute(query).mappings()],
+                "metrics": conn.scalar(select(metrics.c.metrics).where(metrics.c.name == "staged"))}
 
 
-def report(record):
-    result = diagnose(record, RECORDS)
+def corpus(conn):
+    jobs = tables["jobs"]
+    return list(conn.scalars(select(jobs.c.payload).where(jobs.c.conclusion == "failure")
+                            .order_by(jobs.c.run_id.desc(), jobs.c.name)))
+
+
+def find(records, key):
+    for row in records:
+        if row["incident_id"] == key:
+            return row
+    raise HTTPException(404, "Incident introuvable.")
+
+
+def report(conn, record, records):
+    result = diagnose(record, records)
     result["lines"] = clean_log(redact(record["log_message"]))
     if record.get("incident_id"):
         result["reference"] = {k: record.get(k) for k in ("root_cause", "proposed_remediation")}
+    conn.execute(tables["diagnoses"].insert().values(
+        incident_id=record.get("incident_id"), category=result["failure_category"],
+        method=result["method"], matches=len(result["similar"])))
     return result
 
 
+@app.get("/api/incidents/{key}")
+def incident(key: str):
+    with engine.begin() as conn:
+        records = corpus(conn)
+        return report(conn, find(records, key), records)
+
+
+@app.post("/api/analyze")
+def analyze(data: LogInput):
+    if not data.log.strip():
+        raise HTTPException(400, "Le log est vide.")
+    with engine.begin() as conn:
+        return report(conn, {"log_message": data.log}, corpus(conn))
+
+
+@app.get("/api/history")
+def history():
+    d, jobs = tables["diagnoses"], tables["jobs"]
+    with engine.connect() as conn:
+        query = select(d, jobs.c.name.label("job_name")).select_from(
+            d.outerjoin(jobs, jobs.c.id == d.c.incident_id)).order_by(d.c.id.desc()).limit(200)
+        return [dict(r) for r in conn.execute(query).mappings()]
+
+
+@app.get("/api/audit")
 def audit():
-    with LOCK:
-        if not AUDIT.exists():
-            return []
-        return [json.loads(line) for line in AUDIT.read_text(encoding="utf-8").splitlines()
-                if line.strip()][::-1][:200]
+    logs = tables["audit_logs"]
+    with engine.begin() as conn:
+        sync(conn, AUDIT, import_audit)
+        return list(conn.scalars(select(logs.c.payload).order_by(logs.c.created_at.desc()).limit(200)))
 
 
-def simulate(record, data):
-    name = data.get("approver")
-    action = data.get("action")
-    pr = data.get("pr")
-    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
-        raise ValueError
-    if action not in ("comment", "rerun") or (action == "comment" and
-            (type(pr) is not int or not 0 < pr <= 999999999)):
-        raise ValueError
-    diagnosis = diagnose(record, RECORDS)
-    with LOCK:
-        return act(action, diagnosis, record["repository"], record["head_branch"],
-                   approver=redact(name.strip()), approved=True, execute=False,
-                   pr_number=pr, run_id=record["workflow_run_id"])
+@app.post("/api/simulate")
+def simulate(data: Simulation):
+    if not data.approver.strip() or (data.action == "comment" and not data.pr):
+        raise HTTPException(400, "Indique le nom de l’approbateur et le numéro de PR pour un commentaire.")
+    with engine.begin() as conn:
+        records = corpus(conn)
+        row = find(records, data.id)
+        return act(data.action, diagnose(row, records), row["repository"], row.get("head_branch"),
+                   approver=redact(data.approver.strip()), approved=True, execute=False,
+                   pr_number=data.pr or None, run_id=row["workflow_run_id"],
+                   audit_sink=lambda entry: record_action(conn, entry, data.pr or None))
 
 
-class Console(BaseHTTPRequestHandler):
-    def reply(self, data, status=200, mime="application/json"):
-        if not isinstance(data, bytes):
-            data = json.dumps(data, ensure_ascii=False).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                         "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-        self.end_headers()
-        self.wfile.write(data)
-
-    def handle_request(self, post):
-        port = self.server.server_port
-        host = self.headers.get("Host")
-        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
-            return self.reply({"error": "Hôte refusé."}, 403)
-        path = urlsplit(self.path).path
-        if not post:
-            if path in FILES:
-                name, mime = FILES[path]
-                return self.reply((WEB / name).read_bytes(), mime=mime)
-            if path == "/api/overview":
-                return self.reply(overview())
-            if path == "/api/audit":
-                return self.reply(audit())
-            if path.startswith("/api/incidents/"):
-                record = FAILURES.get(path.split("/")[-1])
-                if record:
-                    return self.reply(report(record))
-        else:
-            if (self.headers.get("Origin") != f"http://{host}" or
-                    self.headers.get_content_type() != "application/json"):
-                return self.reply({"error": "Origine ou format refusé."}, 403)
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 512000:
-                return self.reply({"error": "Limite de 500 Ko par requête."}, 413)
-            data = json.loads(self.rfile.read(size))
-            if not isinstance(data, dict):
-                raise ValueError
-            if path == "/api/analyze":
-                log = data.get("log")
-                if not isinstance(log, str) or not log.strip() or len(log) > 100000:
-                    return self.reply({"error": "Saisis entre 1 et 100 000 caractères."}, 400)
-                return self.reply(report({"log_message": log}))
-            if path == "/api/simulate":
-                record = FAILURES.get(str(data.get("id")))
-                if record:
-                    return self.reply(simulate(record, data))
-        self.reply({"error": "Ressource introuvable."}, 404)
-
-    def dispatch(self):
-        try:
-            self.handle_request(self.command == "POST")
-        except (ValueError, RecursionError):
-            self.reply({"error": "Vérifie les données saisies."}, 400)
-        except OSError:
-            self.reply({"error": "Lecture ou écriture locale impossible."}, 500)
-
-    do_GET = do_POST = dispatch
-
+app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="console")
 
 if __name__ == "__main__":
-    import sys
-    import subprocess
-
-    with ThreadingHTTPServer(("127.0.0.1", 8765), Console) as server:
-        url = "http://127.0.0.1:8765"
-        print(f"Agent DevOps • {url}", flush=True)
-        if "--open" in sys.argv:
-            folders = ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
-            chrome = next((p for key in folders if (p := Path(os.getenv(key, "")) /
-                           "Google/Chrome/Application/chrome.exe").is_file()), None)
-            if chrome:
-                subprocess.Popen([str(chrome), url])
-            else:
-                webbrowser.open(url)
-        server.serve_forever()
+    uvicorn.run(app, host=os.getenv("AGENT_HOST", "127.0.0.1"), port=8765, proxy_headers=False)

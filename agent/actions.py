@@ -10,7 +10,7 @@ AUDIT = ROOT / "logs" / "audit.jsonl"
 
 
 def act(action, diagnosis, repo, branch, token=None, approver=None, approved=False,
-        execute=False, pr_number=None, run_id=None, audit_path=AUDIT):
+        execute=False, pr_number=None, run_id=None, audit_path=AUDIT, audit_sink=None):
     allowed, rule = decide(action, diagnosis, branch, approved, execute)
     if allowed and action != "report" and not repo.endswith("-sandbox"):
         allowed, rule = False, "actions limitées au dépôt sandbox"
@@ -48,6 +48,9 @@ def act(action, diagnosis, repo, branch, token=None, approver=None, approved=Fal
              "result": result}
     if error:
         entry["error_type"] = error
+    if audit_sink is not None:
+        audit_sink(entry)
+        return entry
     audit_path.parent.mkdir(parents=True, exist_ok=True)
     with audit_path.open("a", encoding="utf-8") as sink:
         sink.write(json.dumps(entry, ensure_ascii=False) + "\n")
