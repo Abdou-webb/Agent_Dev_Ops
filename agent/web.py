@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agent import ROOT
+from agent import ROOT, llm
 from agent.actions import AUDIT, act
 from agent.database import engine, import_audit, import_metrics, initialize, record_action, sync, tables
 from agent.diagnose import diagnose
@@ -63,6 +63,7 @@ async def failed(request, exc):
 
 class LogInput(BaseModel):
     log: str = Field(min_length=1, max_length=100000)
+    use_llm: bool = Field(default=False, strict=True)
 
 
 class Simulation(BaseModel):
@@ -94,6 +95,7 @@ def overview():
     with engine.begin() as conn:
         sync(conn, ROOT / "eval" / "results.json", import_metrics)
         return {"jobs": conn.scalar(select(func.count()).select_from(jobs)),
+                "llm_available": bool(llm.configured_key()),
                 "incidents": [dict(r) for r in conn.execute(query).mappings()],
                 "metrics": conn.scalar(select(metrics.c.metrics).where(metrics.c.name == "staged"))}
 
@@ -111,30 +113,42 @@ def find(records, key):
     raise HTTPException(404, "Incident introuvable.")
 
 
-def report(conn, record, records):
-    result = diagnose(record, records)
+def web_completion(context):
+    if not llm.configured_key():
+        raise ValueError("Groq non configuré")
+    return llm.complete(context, cache=False)
+
+
+def report(record, records, use_llm=False):
+    result = diagnose(record, records, llm_client=web_completion if use_llm else None)
+    if use_llm:
+        result.pop("fallback_detail", None)
+        if result["method"] == "llm":
+            result["llm_model"] = llm.model_name()
     result["lines"] = clean_log(redact(record["log_message"]))
     if record.get("incident_id"):
         result["reference"] = {k: record.get(k) for k in ("root_cause", "proposed_remediation")}
-    conn.execute(tables["diagnoses"].insert().values(
-        incident_id=record.get("incident_id"), category=result["failure_category"],
-        method=result["method"], matches=len(result["similar"])))
+    with engine.begin() as conn:
+        conn.execute(tables["diagnoses"].insert().values(
+            incident_id=record.get("incident_id"), category=result["failure_category"],
+            method=result["method"], matches=len(result["similar"])))
     return result
 
 
 @app.get("/api/incidents/{key}")
 def incident(key: str):
-    with engine.begin() as conn:
+    with engine.connect() as conn:
         records = corpus(conn)
-        return report(conn, find(records, key), records)
+    return report(find(records, key), records)
 
 
 @app.post("/api/analyze")
 def analyze(data: LogInput):
     if not data.log.strip():
         raise HTTPException(400, "Le log est vide.")
-    with engine.begin() as conn:
-        return report(conn, {"log_message": data.log}, corpus(conn))
+    with engine.connect() as conn:
+        records = corpus(conn)
+    return report({"log_message": data.log}, records, data.use_llm)
 
 
 @app.get("/api/history")

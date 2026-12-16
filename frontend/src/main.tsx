@@ -44,7 +44,7 @@ const pages = {
   analyze: [
     Terminal,
     "Analyser un log",
-    "Le texte reste en mémoire. Seul le résumé du diagnostic est conservé localement.",
+    "Analyse locale par défaut. Seul le résumé du diagnostic est conservé dans la base.",
   ],
   evaluation: [
     ChartNoAxesColumn,
@@ -54,7 +54,7 @@ const pages = {
   history: [
     ClipboardList,
     "Diagnostics",
-    "Les 200 dernières analyses locales. Les logs importés ne sont pas enregistrés.",
+    "Les 200 derniers diagnostics. Les logs importés ne sont pas enregistrés dans la base.",
   ],
   audit: [
     History,
@@ -114,7 +114,7 @@ function DiagnosticHistory() {
               <td>
                 {item.method === "rules+similar"
                   ? "Règles + TF-IDF"
-                  : item.method}
+                  : item.method === "llm" ? "Qwen via Groq" : item.method}
               </td>
               <td>{item.matches}</td>
             </tr>
@@ -338,7 +338,7 @@ function App() {
         <div className="foot">
           <div className="status">
             <Activity size={17} color="#4bddbb" />
-            Moteur local
+            {db.llm_available ? "Qwen en option" : "Moteur local"}
           </div>
           <small>Règles et similarité TF-IDF</small>
         </div>
@@ -388,7 +388,9 @@ function App() {
               initial={category || ""}
             />
           )}
-          {route === "analyze" && <Analyze submit={(log) => select({ log })} />}
+          {route === "analyze" && (
+            <Analyze available={db.llm_available} submit={select} />
+          )}
           {route === "evaluation" && <Evaluation db={db} />}
           {route === "audit" && <Audit />}
           {route === "history" && <DiagnosticHistory />}

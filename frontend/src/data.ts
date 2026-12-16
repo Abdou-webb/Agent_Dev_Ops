@@ -19,12 +19,19 @@ export type Metric = {
   >;
 };
 export type Database = {
+  llm_available: boolean;
   jobs: number;
   incidents: Incident[];
   metrics: { rules: Metric; similar: Metric };
 };
 type Resolution = { root_cause: string; proposed_remediation: string };
 export type Report = {
+  method: string;
+  llm_model?: string;
+  fallback_reason?: string;
+  root_cause: string | null;
+  proposed_remediation: string | null;
+  confidence: number | null;
   failure_category: string;
   lines: string[];
   evidence: string[];
@@ -43,7 +50,7 @@ export type Entry = {
   result: string;
   policy_rule: string;
 };
-export type Target = { row: Incident } | { log: string };
+export type Target = { row: Incident } | { log: string; use_llm: boolean };
 export const cats: Record<string, [string, string]> = {
   dependency: ["Dépendances", "#6454e9"],
   config: ["Configuration", "#3186ef"],

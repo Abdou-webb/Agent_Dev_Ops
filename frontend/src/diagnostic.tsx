@@ -19,7 +19,11 @@ import {
 } from "./data";
 import { Badge } from "./dashboard";
 
-export function Analyze({ submit }: { submit: (log: string) => void }) {
+export function Analyze({ available, submit }: {
+  available: boolean;
+  submit: (request: Target) => void;
+}) {
+  const [useLLM, enable] = useState(false);
   const [log, set] = useState(""),
     [error, fail] = useState("");
   return (
@@ -27,7 +31,8 @@ export function Analyze({ submit }: { submit: (log: string) => void }) {
       className="panel pad"
       onSubmit={(e) => {
         e.preventDefault();
-        submit(log);
+        submit({ log, use_llm: available && useLLM });
+        enable(false);
       }}
     >
       <div className="bar">
@@ -56,6 +61,16 @@ export function Analyze({ submit }: { submit: (log: string) => void }) {
         spellCheck={false}
         placeholder="Colle ici la sortie du job en échec…"
       />
+      <label className="qwen-option">
+        <input type="checkbox" checked={useLLM} disabled={!available}
+          onChange={(event) => enable(event.target.checked)} />
+        <span>
+          <strong>Ajouter une analyse Qwen via Groq</strong>
+          <small>{available
+            ? "Pour ce diagnostic, Groq recevra le log nettoyé, les règles détectées et les résumés des incidents similaires. Le masquage est partiel. Retire les secrets avant l’envoi."
+            : "Clé Groq absente du serveur. Le diagnostic local reste disponible."}</small>
+        </span>
+      </label>
       <div className="bar">
         <label className="file">
           <FileUp size={17} />
@@ -84,7 +99,7 @@ export function Analyze({ submit }: { submit: (log: string) => void }) {
         <small>{log.length.toLocaleString("fr-FR")} / 100 000</small>
         <button className="primary" disabled={!log.trim()}>
           <Terminal size={18} />
-          Lancer le diagnostic
+          {useLLM ? "Analyser avec Qwen" : "Lancer le diagnostic"}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -172,6 +187,7 @@ export function Diagnosis({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const initialReport = useRef<Report | undefined>(undefined);
   const [stack, set] = useState<Target[]>([target]),
     [report, show] = useState<Report>(),
     [error, fail] = useState("");
@@ -186,6 +202,10 @@ export function Diagnosis({
     const control = new AbortController();
     ref.current?.scrollTo(0, 0);
     fail("");
+    if (active === target && initialReport.current) {
+      show(initialReport.current);
+      return;
+    }
     show(undefined);
     api<Report>(
       row ? "incidents/" + row.incident_id : "analyze",
@@ -193,7 +213,9 @@ export function Diagnosis({
       control.signal,
     )
       .then((d) => {
-        if (!control.signal.aborted) show(d);
+        if (control.signal.aborted) return;
+        if (active === target) initialReport.current = d;
+        show(d);
       })
       .catch((e) => {
         if (!control.signal.aborted) fail(String(e));
@@ -216,7 +238,8 @@ export function Diagnosis({
       {error ? (
         <p role="alert">{error}</p>
       ) : !report ? (
-        <p role="status">Analyse en cours…</p>
+        <p role="status">{"use_llm" in active && active.use_llm
+          ? "Analyse avec Qwen via Groq en cours…" : "Analyse en cours…"}</p>
       ) : (
         <>
           <div className="flex">
@@ -228,11 +251,27 @@ export function Diagnosis({
                   row.failed_step +
                   " · #" +
                   row.workflow_run_id
-                : "Analyse par règles"}
+                : report.method === "llm" ? "Qwen via Groq · " + report.llm_model : "Règles + TF-IDF"}
             </small>
           </div>
+          {report.fallback_reason && (
+            <p role="status" className="qwen-warning">
+              Qwen n’a pas fourni de réponse exploitable. Résultat local uniquement.
+            </p>
+          )}
+          {report.method === "llm" && (
+            <div className="reference">
+              <strong>Cause probable selon Qwen</strong>
+              <p>{report.root_cause || "Cause indéterminée."}</p>
+              <h3>Correction proposée</h3>
+              <p>{report.proposed_remediation || "Aucune correction proposée."}</p>
+              <small>À vérifier avant toute modification.
+                {report.confidence != null && " Confiance estimée par le modèle · " + pct(report.confidence)}
+              </small>
+            </div>
+          )}
           <h3>
-            {report.failure_category === "other"
+            {report.method !== "llm" && report.failure_category === "other"
               ? "Aucune règle reconnue · dernières lignes"
               : "Preuves du diagnostic"}
           </h3>

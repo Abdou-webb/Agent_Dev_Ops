@@ -1,7 +1,6 @@
 """Client Qwen via l'API Groq (compatible OpenAI), facultatif, avec cache local hors git.
 
-La clé vient de GROQ_API_KEY ou d'une saisie masquée au lancement ; elle reste en
-mémoire pour la durée de la commande et n'est jamais écrite sur disque.
+La clé vient de GROQ_API_KEY, du fichier local .env ou d'une saisie masquée.
 """
 import getpass
 import hashlib
@@ -50,10 +49,25 @@ def interactive_terminal():
         return False
 
 
-def api_key():
-    """Clé Groq : variable d'environnement, sinon saisie masquée dans le terminal."""
-    global _session_key
+def configured_key():
+    """Configuration serveur sans interaction avec le terminal."""
     key = (os.environ.get("GROQ_API_KEY") or _session_key or "").strip()
+    if not key and "GROQ_API_KEY" not in os.environ:
+        try:
+            with (ROOT / ".env").open(encoding="utf-8-sig") as env:
+                for line in env:
+                    name, _, value = line.partition("=")
+                    if name.strip() == "GROQ_API_KEY":
+                        key = value.strip().strip("\"'")
+                        break
+        except FileNotFoundError:
+            pass
+    return key
+
+
+def api_key():
+    global _session_key
+    key = configured_key()
     if key:
         return key
     if interactive_terminal():
@@ -85,12 +99,12 @@ def error_message(error):
     return redact(str(message))[:200]
 
 
-def complete(context):
+def complete(context, *, cache=True):
     """Envoie le contexte masqué à Qwen et renvoie le texte JSON de la réponse."""
     model = model_name()
     digest = hashlib.sha256(json.dumps([model, PROMPT, context]).encode()).hexdigest()
     path = CACHE / f"{digest}.json"
-    if path.exists():
+    if cache and path.exists():
         return path.read_text(encoding="utf-8")
     key = api_key()
     req = Request(API_URL, data=json.dumps(build_payload(model, context)).encode(), method="POST",
@@ -106,6 +120,7 @@ def complete(context):
     if not text:
         raise ValueError("réponse Groq vide")
     text = THINK.sub("", text).strip()
-    CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    if cache:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
     return text

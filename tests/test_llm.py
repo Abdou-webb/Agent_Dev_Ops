@@ -9,6 +9,27 @@ from agent import llm
 KEY = "gsk_" + "k" * 40
 
 
+@pytest.fixture(autouse=True)
+def isolated_config(monkeypatch, tmp_path):
+    monkeypatch.setattr(llm, "ROOT", tmp_path)
+
+
+def test_local_configuration(monkeypatch, tmp_path):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(llm, "_session_key", None)
+    (tmp_path / ".env").write_text("GROQ_API_KEY=" + KEY, encoding="utf-8")
+    assert llm.configured_key() == KEY
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    assert not llm.configured_key()
+
+
+def test_web_no_disk_cache(groq):
+    sent, _ = groq
+    llm.complete("log", cache=False)
+    llm.complete("log", cache=False)
+    assert len(sent) == 2 and not llm.CACHE.exists()
+
+
 class FakeResponse(io.BytesIO):
     def __enter__(self):
         return self

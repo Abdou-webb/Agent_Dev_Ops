@@ -466,6 +466,37 @@ textarea {
 textarea::placeholder {
   color: #b6bfd3;
 }
+.qwen-option, .qwen-warning {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 15px;
+  margin: 16px 0;
+  border-radius: 10px;
+  background: #f5f6fb;
+  border: 1px solid var(--line);
+  line-height: 1.5;
+}
+.qwen-option:has(:checked) {
+  background: #f1efff;
+  border-color: var(--accent);
+}
+.qwen-option input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 2px 0;
+  accent-color: var(--accent);
+}
+.qwen-option small {
+  display: block;
+  color: #495971;
+  margin-top: 3px;
+}
+.qwen-warning {
+  background: #fff5df;
+  color: #75400c;
+}
 .file {
   display: grid;
   gap: 6px;

@@ -19,13 +19,18 @@ Le serveur écoute uniquement sur la machine locale. Aucun jeton n'est requis.
 2. Ouvrir un incident pour examiner les preuves et les voisins TF-IDF.
    La cause et la correction de référence proviennent des annotations du scénario.
 3. **Analyser un log** accepte du texte ou un fichier UTF-8 de 100 000 caractères maximum.
-   Le serveur traite le texte en mémoire sans appel externe. L'export JSON contient
-   les lignes nettoyées. Éviter les secrets, le masquage est partiel.
+   Par défaut, l'analyse est locale. Pour activer Qwen, définir `GROQ_API_KEY` dans
+   le fichier local `.env` ignoré par Git, puis lancer `docker compose up -d --build --wait`.
+   Cocher **Ajouter une analyse Qwen via Groq** pour un seul diagnostic.
+   Groq reçoit le log nettoyé, les résultats des règles et les résumés des incidents proches.
+   Retirer les secrets avant l'envoi, le masquage est partiel. La réponse web
+   n'est pas mise en cache sur disque. Si elle échoue à la validation, la console
+   affiche le diagnostic local. L'export JSON inclut les lignes nettoyées.
 4. **Évaluation** lit le dernier rapport `eval/results.json`. Relancer la commande
    d'évaluation ci-dessous et actualiser la page pour afficher un nouveau rapport.
 5. Dans un incident, simuler un commentaire ou une relance et consulter le
    **Journal d'audit**. Le serveur impose la simulation. Les opérations GitHub
-   réelles et l'option LLM restent accessibles uniquement par la CLI.
+   réelles restent accessibles uniquement par la CLI.
 
 6. **Diagnostics** liste les 200 dernières analyses, y compris les ouvertures
    d'incidents. Pour les logs libres, seuls la date, la catégorie, la méthode et
@@ -208,7 +213,8 @@ python -m agent diagnose --incident-id 61ae56c83043cbcea14c5086d1b32ae5aad79b9f8
 # Clé API Groq (saisie masquée) : ****
 ```
 
-Si `GROQ_API_KEY` n'est pas définie, la clé est demandée au lancement, avec une
+La CLI lit `GROQ_API_KEY` dans l'environnement puis dans le fichier local `.env`.
+En l'absence de clé, elle la demande au lancement avec une
 saisie masquée. Elle est demandée une seule fois par commande, reste en mémoire
 et n'est jamais écrite sur disque, ni dans le cache, ni dans l'audit. Les clés
 `gsk_…` sont masquées comme les autres jetons. Pour ne pas la retaper pendant
